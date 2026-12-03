@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.example.margin.data.local.MarginDatabase
 import com.example.margin.data.preferences.UserPreferencesRepository
+import com.example.margin.data.repository.AppUpdateRepository
 import com.example.margin.data.repository.BudgetRepository
 import com.example.margin.data.repository.CategoryRepository
 import com.example.margin.data.repository.CsvExportRepository
@@ -30,6 +31,7 @@ class AppContainer(context: Context) {
     val reminderRepository: ReminderRepository = ReminderRepository(database, reminderScheduler)
     val reportRepository: ReportRepository = ReportRepository(database)
     val csvExportRepository: CsvExportRepository = CsvExportRepository(context, transactionRepository)
+    val appUpdateRepository: AppUpdateRepository = AppUpdateRepository(context)
 }
 
 class MarginApplication : Application() {

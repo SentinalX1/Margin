@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +73,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.margin.AppContainer
+import com.example.margin.data.repository.AppUpdateState
 import com.example.margin.domain.model.TransactionItem
+import com.example.margin.ui.components.InAppUpdateDialog
 import com.example.margin.ui.activity.ActivityScreen
 import com.example.margin.ui.activity.ActivityViewModel
 import com.example.margin.ui.activity.TransactionDetailSheet
@@ -125,6 +128,11 @@ fun MarginAppRoot(container: AppContainer) {
     val preferences by container.preferencesRepository.preferencesFlow.collectAsStateWithLifecycle(
         initialValue = com.example.margin.domain.model.UserPreferences(),
     )
+    val updateState by container.appUpdateRepository.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        container.appUpdateRepository.checkForUpdate(silentIfOffline = true)
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -512,6 +520,17 @@ fun MarginAppRoot(container: AppContainer) {
                     detailTransaction = null
                 }
             },
+        )
+    }
+
+    if (updateState != AppUpdateState.Idle && updateState != AppUpdateState.Checking) {
+        InAppUpdateDialog(
+            state = updateState,
+            updateRepository = container.appUpdateRepository,
+            onDownload = { release ->
+                scope.launch { container.appUpdateRepository.downloadUpdate(release) }
+            },
+            onDismiss = { container.appUpdateRepository.dismissDialogState() },
         )
     }
 }

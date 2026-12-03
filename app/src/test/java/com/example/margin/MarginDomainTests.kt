@@ -1,5 +1,6 @@
 package com.example.margin
 
+import com.example.margin.data.repository.AppUpdateRepository
 import com.example.margin.data.repository.CsvExportRepository
 import com.example.margin.domain.format.MoneyFormatter
 import com.example.margin.domain.model.CategorySpend
@@ -107,5 +108,14 @@ class MarginDomainTests {
         )
         val csv = CsvExportRepository.formatTransactionsAsCsv(txs, "MWK")
         assertTrue(csv.contains("\"Groceries, \"\"market\"\"\""))
+    }
+
+    @Test
+    fun `app update semver comparison detects newer releases accurately`() {
+        assertTrue(AppUpdateRepository.isNewerVersion("v1.0.2", "1.0.1"))
+        assertTrue(AppUpdateRepository.isNewerVersion("v1.1.0", "1.0.9"))
+        assertTrue(AppUpdateRepository.isNewerVersion("v2.0.0", "1.9.9"))
+        assertFalse(AppUpdateRepository.isNewerVersion("v1.0.1", "1.0.1"))
+        assertFalse(AppUpdateRepository.isNewerVersion("v1.0.0", "1.0.1"))
     }
 }

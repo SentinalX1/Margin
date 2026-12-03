@@ -18,9 +18,11 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.margin.BuildConfig
 import com.example.margin.MainActivity
 import com.example.margin.MarginApplication
 import com.example.margin.R
+import java.io.File
 import com.example.margin.data.local.entity.ReminderEntity
 import com.example.margin.domain.format.MoneyFormatter
 import com.example.margin.domain.model.ReminderStatus
@@ -173,5 +175,38 @@ class BootReceiver : BroadcastReceiver() {
                 }
             }
         }
+    }
+}
+
+class PackageReplacedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+
+        // Clean up cached update APKs after successful update
+        File(context.cacheDir, "updates").deleteRecursively()
+
+        if (!NotificationHelper.hasPostNotificationPermission(context)) return
+        NotificationHelper.ensureChannels(context)
+
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            9999,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Margin updated")
+            .setContentText("Updated to v${BuildConfig.VERSION_NAME}. Tap to open.")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(9999, notification)
     }
 }

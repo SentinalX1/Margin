@@ -47,6 +47,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.margin.AppContainer
+import com.example.margin.BuildConfig
+import com.example.margin.data.repository.AppUpdateState
 import com.example.margin.domain.model.CurrencyOption
 import com.example.margin.domain.model.DateFormatOption
 import com.example.margin.domain.model.ThemeMode
@@ -65,6 +67,12 @@ class SettingsViewModel(
 
     val preferences: StateFlow<UserPreferences> = container.preferencesRepository.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
+
+    val updateState: StateFlow<AppUpdateState> = container.appUpdateRepository.state
+
+    fun checkForUpdates() {
+        viewModelScope.launch { container.appUpdateRepository.checkForUpdate(silentIfOffline = false) }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { container.preferencesRepository.setThemeMode(mode) }
@@ -104,6 +112,7 @@ fun SettingsScreen(
     onOpenWallets: () -> Unit,
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val colors = MarginThemeTokens.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -279,6 +288,15 @@ fun SettingsScreen(
                             }
                             context.startActivity(Intent.createChooser(shareIntent, "Export Margin CSV"))
                         }
+                    }
+                    SettingsNavRow(
+                        title = if (updateState is AppUpdateState.Checking) {
+                            "Checking for updates..."
+                        } else {
+                            "Check for updates (v${BuildConfig.VERSION_NAME})"
+                        }
+                    ) {
+                        viewModel.checkForUpdates()
                     }
                     SettingsNavRow("About Margin") { showAboutDialog = true }
                 }
