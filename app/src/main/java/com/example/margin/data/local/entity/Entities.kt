@@ -31,7 +31,7 @@ data class WalletEntity(
 
 @Entity(
     tableName = "categories",
-    indices = [Index(value = ["type", "name"])],
+    indices = [Index(value = ["type", "name"], unique = true)],
 )
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,

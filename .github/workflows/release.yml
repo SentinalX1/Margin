@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag name (e.g. v1.0.0)"
+        description: "Release tag name (e.g. v1.0.1)"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.1"
 
 permissions:
   contents: write
@@ -41,17 +41,18 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Prepare release APK
+        id: prepare
         shell: bash
         run: |
           TAG="${{ github.event.inputs.release_tag || github.ref_name }}"
           cp app/build/outputs/apk/debug/app-debug.apk "Margin-${TAG}.apk"
-          echo "APK_FILE=Margin-${TAG}.apk" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "apk_file=Margin-${TAG}.apk" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: "Margin ${{ env.RELEASE_TAG }}"
-          files: ${{ env.APK_FILE }}
+          tag_name: ${{ steps.prepare.outputs.release_tag }}
+          name: "Margin ${{ steps.prepare.outputs.release_tag }}"
+          files: ${{ steps.prepare.outputs.apk_file }}
           generate_release_notes: true

@@ -77,8 +77,8 @@ private fun KeypadButton(
     val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(44.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(colors.surfaceElevated.copy(alpha = 0.72f))
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

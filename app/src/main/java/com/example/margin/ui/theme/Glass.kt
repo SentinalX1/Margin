@@ -17,22 +17,22 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeChild
 
 /**
- * Shared HazeState for the root scaffold content so floating glass surfaces
- * (ONLY floating bottom nav, floating "+" button, bottom sheets, and wallet cards)
- * can apply real backdrop blur while keeping all other surfaces solid.
+ * Shared HazeState for the root scaffold content so ONLY sibling overlays
+ * (floating bottom nav and floating "+" button) apply backdrop blur via hazeChild.
+ * Never pass a parent HazeState to composables inside the haze() subtree or in separate Dialog windows.
  */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 @Composable
 fun Modifier.marginGlass(
     shape: Shape,
-    hazeState: HazeState? = LocalHazeState.current,
+    hazeState: HazeState? = null,
     tintColor: Color = MarginThemeTokens.colors.glassFill,
     borderColor: Color = MarginThemeTokens.colors.glassBorder,
     highlightColor: Color = MarginThemeTokens.colors.glassHighlight,
     blurRadius: Dp = 20.dp,
 ): Modifier {
-    val base = this
+    return this
         .clip(shape)
         .let { mod ->
             if (hazeState != null) {
@@ -47,7 +47,7 @@ fun Modifier.marginGlass(
             } else {
                 mod.background(
                     brush = Brush.verticalGradient(
-                        colors = listOf(tintColor.copy(alpha = 0.92f), tintColor.copy(alpha = 0.86f))
+                        colors = listOf(tintColor, tintColor.copy(alpha = (tintColor.alpha + 0.06f).coerceAtMost(0.98f)))
                     ),
                     shape = shape,
                 )
@@ -66,5 +66,4 @@ fun Modifier.marginGlass(
             ),
             shape = shape,
         )
-    return base
 }

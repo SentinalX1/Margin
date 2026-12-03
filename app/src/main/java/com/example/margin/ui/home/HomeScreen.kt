@@ -210,14 +210,15 @@ fun HomeScreen(
                         pageSpacing = 12.dp,
                         contentPadding = PaddingValues(end = if (state.activeWallets.size > 1) 28.dp else 0.dp),
                     ) { page ->
-                        val wallet = state.activeWallets[page]
-                        WalletTrackingCard(
-                            wallet = wallet,
-                            currencyCode = state.preferences.currencyCode,
-                            hideBalances = state.preferences.hideBalances,
-                            onClick = { onOpenWalletDetail(wallet.id) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        state.activeWallets.getOrNull(page)?.let { wallet ->
+                            WalletTrackingCard(
+                                wallet = wallet,
+                                currencyCode = state.preferences.currencyCode,
+                                hideBalances = state.preferences.hideBalances,
+                                onClick = { onOpenWalletDetail(wallet.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                     if (state.activeWallets.size > 1) {
                         Row(

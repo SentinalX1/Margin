@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.margin.data.local.dao.BudgetDao
 import com.example.margin.data.local.dao.CategoryDao
@@ -17,9 +18,6 @@ import com.example.margin.data.local.entity.ReminderEntity
 import com.example.margin.data.local.entity.TransactionEntity
 import com.example.margin.data.local.entity.WalletEntity
 import com.example.margin.domain.model.CategoryType
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Database(
     entities = [
@@ -29,7 +27,7 @@ import kotlinx.coroutines.launch
         BudgetEntity::class,
         ReminderEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -41,23 +39,68 @@ abstract class MarginDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
 
     companion object {
-        fun build(context: Context, applicationScope: CoroutineScope): MarginDatabase {
-            lateinit var instance: MarginDatabase
-            instance = Room.databaseBuilder(
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Reassign transactions referencing duplicate categories to the lowest id per (type, name)
+                db.execSQL(
+                    """
+                    UPDATE transactions
+                    SET categoryId = (
+                        SELECT MIN(c2.id)
+                        FROM categories c1
+                        JOIN categories c2 ON c1.type = c2.type AND c1.name = c2.name
+                        WHERE c1.id = transactions.categoryId
+                    )
+                    WHERE categoryId IS NOT NULL
+                    """.trimIndent()
+                )
+                // Drop duplicate budgets that would conflict after deduplicating categories
+                db.execSQL(
+                    """
+                    DELETE FROM budgets
+                    WHERE id NOT IN (
+                        SELECT MIN(b.id)
+                        FROM budgets b
+                        JOIN categories c ON b.categoryId = c.id
+                        GROUP BY c.type, c.name, b.yearMonth
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    UPDATE budgets
+                    SET categoryId = (
+                        SELECT MIN(c2.id)
+                        FROM categories c1
+                        JOIN categories c2 ON c1.type = c2.type AND c1.name = c2.name
+                        WHERE c1.id = budgets.categoryId
+                    )
+                    """.trimIndent()
+                )
+                // Remove duplicate category rows
+                db.execSQL(
+                    """
+                    DELETE FROM categories
+                    WHERE id NOT IN (
+                        SELECT MIN(id)
+                        FROM categories
+                        GROUP BY type, name
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("DROP INDEX IF EXISTS index_categories_type_name")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_categories_type_name ON categories(type, name)")
+            }
+        }
+
+        fun build(context: Context): MarginDatabase {
+            return Room.databaseBuilder(
                 context.applicationContext,
                 MarginDatabase::class.java,
                 "margin.db",
             )
-                .addCallback(object : Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        applicationScope.launch(Dispatchers.IO) {
-                            instance.categoryDao().insertAll(defaultCategories())
-                        }
-                    }
-                })
+                .addMigrations(MIGRATION_1_2)
                 .build()
-            return instance
         }
 
         fun defaultCategories(): List<CategoryEntity> = listOf(

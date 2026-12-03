@@ -190,6 +190,13 @@ class CategoryRepository(private val db: MarginDatabase) {
     ): Long {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty()) { "Category name cannot be blank" }
+        val existing = categoryDao.findByTypeAndName(type, trimmed)
+        if (existing != null) {
+            if (existing.isArchived) {
+                categoryDao.setArchived(existing.id, false)
+            }
+            return existing.id
+        }
         return categoryDao.insert(
             CategoryEntity(
                 name = trimmed,

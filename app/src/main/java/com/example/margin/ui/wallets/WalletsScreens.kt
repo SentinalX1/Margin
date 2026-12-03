@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -465,12 +466,16 @@ fun AddEditWalletSheet(
         sheetState = sheetState,
         containerColor = Color.Transparent,
         dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 12.dp)
                 .marginGlass(
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    tintColor = colors.surface.copy(alpha = 0.96f),
                 )
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())

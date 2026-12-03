@@ -18,8 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class AppContainer(context: Context, applicationScope: CoroutineScope) {
-    val database: MarginDatabase = MarginDatabase.build(context, applicationScope)
+class AppContainer(context: Context) {
+    val database: MarginDatabase = MarginDatabase.build(context)
     val preferencesRepository: UserPreferencesRepository = UserPreferencesRepository(context)
     val reminderScheduler: ReminderScheduler = ReminderScheduler(context)
 
@@ -39,7 +39,7 @@ class MarginApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this, applicationScope)
+        container = AppContainer(this)
         NotificationHelper.ensureChannels(this)
         applicationScope.launch {
             container.categoryRepository.ensureDefaultsSeeded()

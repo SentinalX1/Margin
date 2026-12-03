@@ -379,6 +379,7 @@ fun MarginAppRoot(container: AppContainer) {
 
                 // Floating translucent bottom navigation + floating "+" button on top-level tabs
                 if (isTopLevel) {
+                    val navHaze = LocalHazeState.current
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -392,7 +393,10 @@ fun MarginAppRoot(container: AppContainer) {
                             modifier = Modifier
                                 .weight(1f)
                                 .height(64.dp)
-                                .marginGlass(shape = RoundedCornerShape(32.dp))
+                                .marginGlass(
+                                    shape = RoundedCornerShape(32.dp),
+                                    hazeState = navHaze,
+                                )
                                 .padding(horizontal = 6.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically,
@@ -446,6 +450,7 @@ fun MarginAppRoot(container: AppContainer) {
                                 .size(64.dp)
                                 .marginGlass(
                                     shape = CircleShape,
+                                    hazeState = navHaze,
                                     tintColor = colors.primary.copy(alpha = 0.88f),
                                     borderColor = colors.glassBorder,
                                     highlightColor = Color.White.copy(alpha = 0.24f),
