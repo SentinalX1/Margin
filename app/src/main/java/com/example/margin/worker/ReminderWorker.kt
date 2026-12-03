@@ -145,7 +145,7 @@ class ReminderWorker(
         )
 
         val notification = NotificationCompat.Builder(applicationContext, NotificationHelper.CHANNEL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_margin)
             .setContentTitle(reminder.title)
             .setContentText(subtitle)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -199,7 +199,7 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_margin)
             .setContentTitle("Margin updated")
             .setContentText("Updated to v${BuildConfig.VERSION_NAME}. Tap to open.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
