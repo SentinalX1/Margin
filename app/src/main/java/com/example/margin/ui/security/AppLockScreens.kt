@@ -169,6 +169,7 @@ fun AppLockOverlay(
                         {
                             Box(
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .height(58.dp)
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(colors.primary.copy(alpha = 0.14f))
@@ -179,7 +180,7 @@ fun AppLockOverlay(
                                     imageVector = Icons.Rounded.Fingerprint,
                                     contentDescription = "Use fingerprint",
                                     tint = colors.primary,
-                                    modifier = Modifier.size(26.dp),
+                                    modifier = Modifier.size(28.dp),
                                 )
                             }
                         }
