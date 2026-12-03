@@ -53,7 +53,10 @@ import com.example.margin.domain.model.CurrencyOption
 import com.example.margin.domain.model.DateFormatOption
 import com.example.margin.domain.model.ThemeMode
 import com.example.margin.domain.model.UserPreferences
+import com.example.margin.domain.security.BiometricCapability
+import com.example.margin.domain.security.BiometricHelper
 import com.example.margin.ui.components.MarginCard
+import com.example.margin.ui.security.PinSetupDialog
 import com.example.margin.ui.theme.MarginThemeTokens
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +93,22 @@ class SettingsViewModel(
         viewModelScope.launch { container.preferencesRepository.setNotificationsEnabled(enabled) }
     }
 
+    fun enablePinLock(pinHash: String, enableBiometrics: Boolean) {
+        viewModelScope.launch { container.preferencesRepository.enablePinLock(pinHash, enableBiometrics) }
+    }
+
+    fun enableBiometricOnlyLock() {
+        viewModelScope.launch { container.preferencesRepository.enableBiometricOnlyLock() }
+    }
+
+    fun setBiometricUnlockEnabled(enabled: Boolean) {
+        viewModelScope.launch { container.preferencesRepository.setBiometricUnlockEnabled(enabled) }
+    }
+
+    fun disableAppLock() {
+        viewModelScope.launch { container.preferencesRepository.disableAppLock() }
+    }
+
     suspend fun writeCsvToUri(uri: android.net.Uri, currencyCode: String) {
         container.csvExportRepository.writeCsvToUri(uri, currencyCode)
     }
@@ -119,6 +138,8 @@ fun SettingsScreen(
 
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showPinSetupDialog by remember { mutableStateOf(false) }
+    val biometricCapability = remember { BiometricHelper.checkCapability(context) }
 
     val saveCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
@@ -269,6 +290,84 @@ fun SettingsScreen(
             }
         }
 
+        // App Lock & Privacy
+        item {
+            val bioAvailable = biometricCapability == BiometricCapability.AVAILABLE
+            MarginCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App Lock", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                            Text(
+                                text = when {
+                                    prefs.appLockEnabled && prefs.biometricUnlockEnabled && bioAvailable ->
+                                        "Protected with fingerprint${if (prefs.hasPinSet) " & 4-digit PIN" else ""}"
+                                    prefs.appLockEnabled && prefs.hasPinSet ->
+                                        "Protected with 4-digit PIN"
+                                    bioAvailable ->
+                                        "Lock Margin with fingerprint or 4-digit PIN"
+                                    else ->
+                                        "No fingerprint enrolled on phone — uses 4-digit PIN until added in phone Settings"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.appLockEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    if (bioAvailable && !prefs.hasPinSet) {
+                                        viewModel.enableBiometricOnlyLock()
+                                    } else {
+                                        showPinSetupDialog = true
+                                    }
+                                } else {
+                                    viewModel.disableAppLock()
+                                }
+                            },
+                        )
+                    }
+
+                    if (prefs.appLockEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Fingerprint unlock", style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary)
+                                Text(
+                                    text = if (bioAvailable) {
+                                        "Use your phone's biometrics to unlock"
+                                    } else {
+                                        "Add a fingerprint in your phone Settings to enable"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Switch(
+                                checked = prefs.biometricUnlockEnabled && bioAvailable,
+                                enabled = bioAvailable && (prefs.hasPinSet || !prefs.biometricUnlockEnabled),
+                                onCheckedChange = viewModel::setBiometricUnlockEnabled,
+                            )
+                        }
+
+                        SettingsNavRow(
+                            title = if (prefs.hasPinSet) "Change 4-digit PIN" else "Add 4-digit backup PIN",
+                        ) {
+                            showPinSetupDialog = true
+                        }
+                    }
+                }
+            }
+        }
+
         // Management & Data links
         item {
             MarginCard {
@@ -302,6 +401,20 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showPinSetupDialog) {
+        PinSetupDialog(
+            title = if (prefs.hasPinSet) "Change 4-digit PIN" else "Set 4-digit PIN",
+            onDismiss = { showPinSetupDialog = false },
+            onPinConfirmed = { pinHash ->
+                viewModel.enablePinLock(
+                    pinHash = pinHash,
+                    enableBiometrics = biometricCapability == BiometricCapability.AVAILABLE,
+                )
+                showPinSetupDialog = false
+            },
+        )
     }
 
     if (showAboutDialog) {

@@ -126,6 +126,11 @@ data class UserPreferences(
     val notificationsEnabled: Boolean = true,
     val defaultNotificationHour: Int = 9,
     val defaultNotificationMinute: Int = 0,
+    val appLockEnabled: Boolean = false,
+    val biometricUnlockEnabled: Boolean = false,
+    val hasPinSet: Boolean = false,
+    val pinHash: String? = null,
+    val lockPromptDismissed: Boolean = false,
 ) {
     val defaultNotificationTime: LocalTime
         get() = LocalTime.of(defaultNotificationHour.coerceIn(0, 23), defaultNotificationMinute.coerceIn(0, 59))

@@ -2,6 +2,7 @@ package com.example.margin
 
 import com.example.margin.data.repository.AppUpdateRepository
 import com.example.margin.data.repository.CsvExportRepository
+import com.example.margin.domain.security.PinHasher
 import com.example.margin.domain.format.MoneyFormatter
 import com.example.margin.domain.model.CategorySpend
 import com.example.margin.domain.model.MonthlyCashFlow
@@ -117,5 +118,13 @@ class MarginDomainTests {
         assertTrue(AppUpdateRepository.isNewerVersion("v2.0.0", "1.9.9"))
         assertFalse(AppUpdateRepository.isNewerVersion("v1.0.1", "1.0.1"))
         assertFalse(AppUpdateRepository.isNewerVersion("v1.0.0", "1.0.1"))
+    }
+
+    @Test
+    fun `pin hasher creates salted hash and verifies correctly`() {
+        val hash = PinHasher.hashPin("4821")
+        assertTrue(PinHasher.verifyPin("4821", hash))
+        assertFalse(PinHasher.verifyPin("0000", hash))
+        assertFalse(PinHasher.verifyPin("4821", null))
     }
 }

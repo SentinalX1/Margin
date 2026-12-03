@@ -27,9 +27,14 @@ class UserPreferencesRepository(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val DEFAULT_NOTIF_HOUR = intPreferencesKey("default_notif_hour")
         val DEFAULT_NOTIF_MINUTE = intPreferencesKey("default_notif_minute")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val BIOMETRIC_UNLOCK_ENABLED = booleanPreferencesKey("biometric_unlock_enabled")
+        val PIN_HASH = stringPreferencesKey("pin_hash")
+        val LOCK_PROMPT_DISMISSED = booleanPreferencesKey("lock_prompt_dismissed")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.userPreferencesDataStore.data.map { prefs ->
+        val storedPinHash = prefs[Keys.PIN_HASH]
         UserPreferences(
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.DARK,
@@ -40,6 +45,11 @@ class UserPreferencesRepository(private val context: Context) {
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             defaultNotificationHour = prefs[Keys.DEFAULT_NOTIF_HOUR] ?: 9,
             defaultNotificationMinute = prefs[Keys.DEFAULT_NOTIF_MINUTE] ?: 0,
+            appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
+            biometricUnlockEnabled = prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] ?: false,
+            hasPinSet = !storedPinHash.isNullOrBlank(),
+            pinHash = storedPinHash,
+            lockPromptDismissed = prefs[Keys.LOCK_PROMPT_DISMISSED] ?: false,
         )
     }
 
@@ -74,6 +84,43 @@ class UserPreferencesRepository(private val context: Context) {
         context.userPreferencesDataStore.edit {
             it[Keys.DEFAULT_NOTIF_HOUR] = hour.coerceIn(0, 23)
             it[Keys.DEFAULT_NOTIF_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun enablePinLock(pinHash: String, enableBiometrics: Boolean) {
+        context.userPreferencesDataStore.edit {
+            it[Keys.PIN_HASH] = pinHash
+            it[Keys.APP_LOCK_ENABLED] = true
+            it[Keys.BIOMETRIC_UNLOCK_ENABLED] = enableBiometrics
+            it[Keys.LOCK_PROMPT_DISMISSED] = true
+        }
+    }
+
+    suspend fun enableBiometricOnlyLock() {
+        context.userPreferencesDataStore.edit {
+            it[Keys.APP_LOCK_ENABLED] = true
+            it[Keys.BIOMETRIC_UNLOCK_ENABLED] = true
+            it[Keys.LOCK_PROMPT_DISMISSED] = true
+        }
+    }
+
+    suspend fun setBiometricUnlockEnabled(enabled: Boolean) {
+        context.userPreferencesDataStore.edit {
+            it[Keys.BIOMETRIC_UNLOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun disableAppLock() {
+        context.userPreferencesDataStore.edit {
+            it[Keys.APP_LOCK_ENABLED] = false
+            it[Keys.BIOMETRIC_UNLOCK_ENABLED] = false
+            it.remove(Keys.PIN_HASH)
+        }
+    }
+
+    suspend fun dismissLockPrompt() {
+        context.userPreferencesDataStore.edit {
+            it[Keys.LOCK_PROMPT_DISMISSED] = true
         }
     }
 }
