@@ -56,6 +56,7 @@ import com.example.margin.domain.model.UserPreferences
 import com.example.margin.domain.security.BiometricCapability
 import com.example.margin.domain.security.BiometricHelper
 import com.example.margin.ui.components.MarginCard
+import com.example.margin.ui.components.NamePromptDialog
 import com.example.margin.ui.security.PinSetupDialog
 import com.example.margin.ui.theme.MarginThemeTokens
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,6 +110,10 @@ class SettingsViewModel(
         viewModelScope.launch { container.preferencesRepository.disableAppLock() }
     }
 
+    fun setUserName(name: String) {
+        viewModelScope.launch { container.preferencesRepository.setUserName(name) }
+    }
+
     suspend fun writeCsvToUri(uri: android.net.Uri, currencyCode: String) {
         container.csvExportRepository.writeCsvToUri(uri, currencyCode)
     }
@@ -139,6 +144,7 @@ fun SettingsScreen(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
+    var showNameDialog by remember { mutableStateOf(false) }
     val biometricCapability = remember { BiometricHelper.checkCapability(context) }
 
     val saveCsvLauncher = rememberLauncherForActivityResult(
@@ -180,6 +186,21 @@ fun SettingsScreen(
                         .padding(14.dp),
                 ) {
                     Text(msg, style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+                }
+            }
+        }
+
+        // Profile / Name
+        item {
+            MarginCard {
+                SettingsNavRow(
+                    title = if (prefs.userName.trim().length >= 2) {
+                        "Your name: ${prefs.userName.trim()}"
+                    } else {
+                        "Add your name or nickname"
+                    }
+                ) {
+                    showNameDialog = true
                 }
             }
         }
@@ -413,6 +434,18 @@ fun SettingsScreen(
                     enableBiometrics = biometricCapability == BiometricCapability.AVAILABLE,
                 )
                 showPinSetupDialog = false
+            },
+        )
+    }
+
+    if (showNameDialog) {
+        NamePromptDialog(
+            initialName = prefs.userName,
+            isOnboarding = false,
+            onDismiss = { showNameDialog = false },
+            onSave = { name ->
+                viewModel.setUserName(name)
+                showNameDialog = false
             },
         )
     }

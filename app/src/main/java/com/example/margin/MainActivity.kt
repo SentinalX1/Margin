@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.margin.domain.model.UserPreferences
 import com.example.margin.domain.security.BiometricCapability
 import com.example.margin.domain.security.BiometricHelper
+import com.example.margin.ui.components.NamePromptDialog
 import com.example.margin.ui.navigation.MarginAppRoot
 import com.example.margin.ui.security.AppLockOverlay
 import com.example.margin.ui.security.FirstLaunchLockPromptDialog
@@ -86,7 +87,22 @@ class MainActivity : FragmentActivity() {
                 } else {
                     MarginAppRoot(container = container)
 
-                    if (loadedPrefs != null && !loadedPrefs.lockPromptDismissed && !loadedPrefs.appLockEnabled) {
+                    val showNameOnboarding = loadedPrefs != null &&
+                        !loadedPrefs.namePromptDismissed &&
+                        loadedPrefs.userName.isBlank()
+
+                    if (showNameOnboarding) {
+                        NamePromptDialog(
+                            initialName = "",
+                            isOnboarding = true,
+                            onDismiss = {
+                                scope.launch { container.preferencesRepository.dismissNamePrompt() }
+                            },
+                            onSave = { name ->
+                                scope.launch { container.preferencesRepository.setUserName(name) }
+                            },
+                        )
+                    } else if (loadedPrefs != null && !loadedPrefs.lockPromptDismissed && !loadedPrefs.appLockEnabled) {
                         val capability = remember { BiometricHelper.checkCapability(this@MainActivity) }
                         FirstLaunchLockPromptDialog(
                             capability = capability,

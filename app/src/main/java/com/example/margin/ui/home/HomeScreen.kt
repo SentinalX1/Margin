@@ -118,8 +118,10 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val cleanName = state.preferences.userName.trim()
+                    val fullGreeting = if (cleanName.length >= 2) "$greeting, $cleanName" else greeting
                     Text(
-                        text = greeting,
+                        text = fullGreeting,
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.textPrimary,
                     )

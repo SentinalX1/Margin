@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.margin.domain.format.DateFormatter
@@ -367,6 +370,68 @@ fun RecordReminderAsTransactionDialog(
                 TextButton(onClick = { onConfirm(false, null) }) {
                     Text("Mark only", color = colors.primary)
                 }
+            }
+        },
+    )
+}
+
+@Composable
+fun NamePromptDialog(
+    initialName: String,
+    isOnboarding: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    val colors = MarginThemeTokens.colors
+    var input by remember(initialName) { mutableStateOf(initialName) }
+    val trimmed = input.trim()
+    val isValid = trimmed.length >= 2
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = if (isOnboarding) "What should Margin call you?" else "Your name or nickname",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = if (isOnboarding) {
+                        "Add a name or nickname for personal greetings (at least 2 characters), or skip to keep it minimal."
+                    } else {
+                        "Used on your Home greeting. Enter at least 2 characters, or leave empty to clear."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    label = { Text("Name or nickname") },
+                    placeholder = { Text("e.g. Alex") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(trimmed) },
+                enabled = isValid || (!isOnboarding && trimmed.isEmpty()),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+            ) {
+                Text(if (!isOnboarding && trimmed.isEmpty()) "Clear" else "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(if (isOnboarding) "Skip" else "Cancel", color = colors.textSecondary)
             }
         },
     )

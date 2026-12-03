@@ -1,9 +1,16 @@
 package com.example.margin.ui.reminders
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +65,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,12 +108,54 @@ fun RemindersScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MarginThemeTokens.colors
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var hasNotifPermission by remember { mutableStateOf(NotificationHelper.hasPostNotificationPermission(context)) }
+    var hasAskedPermission by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasNotifPermission = NotificationHelper.hasPostNotificationPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasNotifPermission = granted
+    }
+
+    fun openNotificationSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val activity = context as? Activity
+        val showRationale = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
+            activity,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+        if (hasAskedPermission && !showRationale) {
+            openNotificationSettings()
+            return
+        }
+        hasAskedPermission = true
+        runCatching {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }.onFailure {
+            openNotificationSettings()
+        }
     }
 
     var showCreateSheet by remember { mutableStateOf(false) }
@@ -167,7 +217,7 @@ fun RemindersScreen(
                         }
                         Spacer(Modifier.width(10.dp))
                         OutlinedButton(
-                            onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            onClick = { requestNotificationPermission() },
                             shape = RoundedCornerShape(14.dp),
                         ) {
                             Text("Allow")

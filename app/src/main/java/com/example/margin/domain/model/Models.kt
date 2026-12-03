@@ -119,6 +119,8 @@ data class ReminderItem(
 }
 
 data class UserPreferences(
+    val userName: String = "",
+    val namePromptDismissed: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val currencyCode: String = CurrencyOption.MWK.code,
     val dateFormat: DateFormatOption = DateFormatOption.DMY_SHORT,

@@ -20,6 +20,8 @@ private val Context.userPreferencesDataStore: DataStore<Preferences> by preferen
 class UserPreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val USER_NAME = stringPreferencesKey("user_name")
+        val NAME_PROMPT_DISMISSED = booleanPreferencesKey("name_prompt_dismissed")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val DATE_FORMAT = stringPreferencesKey("date_format")
@@ -36,6 +38,8 @@ class UserPreferencesRepository(private val context: Context) {
     val preferencesFlow: Flow<UserPreferences> = context.userPreferencesDataStore.data.map { prefs ->
         val storedPinHash = prefs[Keys.PIN_HASH]
         UserPreferences(
+            userName = prefs[Keys.USER_NAME].orEmpty(),
+            namePromptDismissed = prefs[Keys.NAME_PROMPT_DISMISSED] ?: false,
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.DARK,
             currencyCode = prefs[Keys.CURRENCY_CODE] ?: CurrencyOption.MWK.code,
@@ -121,6 +125,20 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun dismissLockPrompt() {
         context.userPreferencesDataStore.edit {
             it[Keys.LOCK_PROMPT_DISMISSED] = true
+        }
+    }
+
+    suspend fun setUserName(name: String) {
+        val trimmed = name.trim()
+        context.userPreferencesDataStore.edit {
+            it[Keys.USER_NAME] = trimmed
+            it[Keys.NAME_PROMPT_DISMISSED] = true
+        }
+    }
+
+    suspend fun dismissNamePrompt() {
+        context.userPreferencesDataStore.edit {
+            it[Keys.NAME_PROMPT_DISMISSED] = true
         }
     }
 }
