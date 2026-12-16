@@ -4,10 +4,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -397,56 +405,93 @@ fun MarginAppRoot(container: AppContainer) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
+                        val selectedIndex = topLevelItems.indexOfFirst { item ->
+                            when (item.route) {
+                                MarginRoute.Home -> currentDestination?.hasRoute<MarginRoute.Home>() == true
+                                MarginRoute.Activity -> currentDestination?.hasRoute<MarginRoute.Activity>() == true
+                                MarginRoute.Calendar -> currentDestination?.hasRoute<MarginRoute.Calendar>() == true
+                                MarginRoute.Budgets -> currentDestination?.hasRoute<MarginRoute.Budgets>() == true
+                                MarginRoute.Wallets -> currentDestination?.hasRoute<MarginRoute.Wallets>() == true
+                                else -> false
+                            }
+                        }.coerceAtLeast(0)
+
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(64.dp)
                                 .marginGlass(
-                                    shape = RoundedCornerShape(32.dp),
+                                    shape = RoundedCornerShape(24.dp),
                                     hazeState = navHaze,
                                 )
-                                .padding(horizontal = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
                         ) {
-                            topLevelItems.forEach { item ->
-                                val selected = when (item.route) {
-                                    MarginRoute.Home -> currentDestination?.hasRoute<MarginRoute.Home>() == true
-                                    MarginRoute.Activity -> currentDestination?.hasRoute<MarginRoute.Activity>() == true
-                                    MarginRoute.Calendar -> currentDestination?.hasRoute<MarginRoute.Calendar>() == true
-                                    MarginRoute.Budgets -> currentDestination?.hasRoute<MarginRoute.Budgets>() == true
-                                    MarginRoute.Wallets -> currentDestination?.hasRoute<MarginRoute.Wallets>() == true
-                                    else -> false
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(if (selected) colors.primary.copy(alpha = 0.16f) else Color.Transparent)
-                                        .clickable { navigateTopLevel(item.route) }
-                                        .padding(vertical = 7.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                            val slotWidth = maxWidth / topLevelItems.size
+                            val indicatorOffset by animateDpAsState(
+                                targetValue = slotWidth * selectedIndex,
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                label = "navIndicatorSlide",
+                            )
+
+                            // Sliding rounded-square active tab indicator
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = indicatorOffset)
+                                    .width(slotWidth)
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 2.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.primary.copy(alpha = 0.16f))
+                                    .border(
+                                        width = 1.dp,
+                                        color = colors.primary.copy(alpha = 0.22f),
+                                        shape = RoundedCornerShape(14.dp),
+                                    ),
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                topLevelItems.forEachIndexed { index, item ->
+                                    val selected = index == selectedIndex
+                                    val contentTint by animateColorAsState(
+                                        targetValue = if (selected) colors.primary else colors.textSecondary,
+                                        animationSpec = tween(durationMillis = 220),
+                                        label = "navItemTint",
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                            ) { navigateTopLevel(item.route) },
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            imageVector = item.icon,
-                                            contentDescription = item.label,
-                                            tint = if (selected) colors.primary else colors.textSecondary,
-                                            modifier = Modifier.size(21.dp),
-                                        )
-                                        Text(
-                                            text = item.label,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            ),
-                                            color = if (selected) colors.primary else colors.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = item.icon,
+                                                contentDescription = item.label,
+                                                tint = contentTint,
+                                                modifier = Modifier.size(21.dp),
+                                            )
+                                            Text(
+                                                text = item.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                                color = contentTint,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
