@@ -67,7 +67,12 @@ class AppUpdateRepository(private val context: Context) {
                 // Respect the 24-hour cooldown for automatic prompts after the user pressed Back
                 _state.value = AppUpdateState.Idle
             } else {
-                _state.value = AppUpdateState.Available(release)
+                val cachedApk = findCompleteCachedApk(release)
+                _state.value = if (cachedApk != null) {
+                    AppUpdateState.ReadyToInstall(release, cachedApk)
+                } else {
+                    AppUpdateState.Available(release)
+                }
             }
         }.onFailure { err ->
             _state.value = if (silentIfOffline) {
@@ -80,13 +85,28 @@ class AppUpdateRepository(private val context: Context) {
 
     suspend fun downloadUpdate(release: ReleaseInfo) {
         if (_state.value is AppUpdateState.Downloading || _state.value is AppUpdateState.Installing) return
+
+        val existingApk = withContext(Dispatchers.IO) { findCompleteCachedApk(release) }
+        if (existingApk != null) {
+            if (release.isMajor && canRequestPackageInstalls()) {
+                _state.value = AppUpdateState.Installing(release, existingApk)
+                launchApkInstaller(existingApk)
+            } else {
+                _state.value = AppUpdateState.ReadyToInstall(release, existingApk)
+            }
+            return
+        }
+
         _state.value = AppUpdateState.Downloading(release, 0L, release.apkSizeBytes)
 
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-                updatesDir.listFiles()?.forEach { it.delete() }
                 val targetFile = File(updatesDir, "Margin-${release.tagName}.apk")
+                val partFile = File(updatesDir, "Margin-${release.tagName}.apk.part")
+                updatesDir.listFiles()?.forEach { file ->
+                    if (file.name != targetFile.name) file.delete()
+                }
 
                 val conn = (URL(release.apkDownloadUrl).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
@@ -103,7 +123,7 @@ class AppUpdateRepository(private val context: Context) {
                 var downloaded = 0L
                 val buffer = ByteArray(8192)
                 conn.inputStream.use { input ->
-                    targetFile.outputStream().use { output ->
+                    partFile.outputStream().use { output ->
                         while (true) {
                             val read = input.read(buffer)
                             if (read <= 0) break
@@ -112,6 +132,11 @@ class AppUpdateRepository(private val context: Context) {
                             _state.value = AppUpdateState.Downloading(release, downloaded, total)
                         }
                     }
+                }
+                if (targetFile.exists()) targetFile.delete()
+                if (!partFile.renameTo(targetFile)) {
+                    partFile.copyTo(targetFile, overwrite = true)
+                    partFile.delete()
                 }
                 targetFile
             }
@@ -155,6 +180,16 @@ class AppUpdateRepository(private val context: Context) {
         if (_state.value !is AppUpdateState.Downloading) {
             _state.value = AppUpdateState.Idle
         }
+    }
+
+    private fun findCompleteCachedApk(release: ReleaseInfo): File? {
+        val updatesDir = File(context.cacheDir, "updates")
+        val targetFile = File(updatesDir, "Margin-${release.tagName}.apk")
+        if (!targetFile.exists() || !targetFile.isFile) return null
+        val size = targetFile.length()
+        if (size <= 0L) return null
+        if (release.apkSizeBytes > 0L && size != release.apkSizeBytes) return null
+        return targetFile
     }
 
     private fun fetchLatestRelease(): ReleaseInfo? {

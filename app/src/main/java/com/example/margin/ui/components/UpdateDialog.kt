@@ -358,6 +358,13 @@ fun MajorUpdateScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
+                            OutlinedButton(
+                                onClick = { onDismissForLater(release) },
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                            ) {
+                                Text("Update later", color = Color(0xFFF2EFE8))
+                            }
                         }
                     }
 
