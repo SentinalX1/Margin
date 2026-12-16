@@ -133,9 +133,21 @@ data class UserPreferences(
     val hasPinSet: Boolean = false,
     val pinHash: String? = null,
     val lockPromptDismissed: Boolean = false,
+    val dismissedMajorTag: String = "",
+    val dismissedMajorAtMs: Long = 0L,
 ) {
     val defaultNotificationTime: LocalTime
         get() = LocalTime.of(defaultNotificationHour.coerceIn(0, 23), defaultNotificationMinute.coerceIn(0, 59))
+
+    fun shouldShowMajorUpdate(tagName: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (dismissedMajorTag != tagName) return true
+        val elapsedMs = nowMs - dismissedMajorAtMs
+        return elapsedMs >= MAJOR_UPDATE_COOLDOWN_MS
+    }
+
+    companion object {
+        const val MAJOR_UPDATE_COOLDOWN_MS: Long = 24L * 60L * 60L * 1000L
+    }
 }
 
 data class CategorySpend(

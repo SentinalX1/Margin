@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.example.margin.BuildConfig
+import com.example.margin.domain.model.UserPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ data class ReleaseInfo(
     val releaseNotes: String,
     val apkDownloadUrl: String,
     val apkSizeBytes: Long,
+    val isMajor: Boolean = false,
 )
 
 sealed interface AppUpdateState {
@@ -38,7 +40,8 @@ sealed interface AppUpdateState {
             get() = if (totalBytes <= 0L) 0f else (bytesDownloaded.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f)
     }
     data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File) : AppUpdateState
-    data class Error(val message: String) : AppUpdateState
+    data class Installing(val release: ReleaseInfo, val apkFile: File) : AppUpdateState
+    data class Error(val message: String, val failedRelease: ReleaseInfo? = null) : AppUpdateState
 }
 
 class AppUpdateRepository(private val context: Context) {
@@ -46,8 +49,11 @@ class AppUpdateRepository(private val context: Context) {
     private val _state = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
 
-    suspend fun checkForUpdate(silentIfOffline: Boolean = false) {
-        if (_state.value is AppUpdateState.Downloading) return
+    suspend fun checkForUpdate(
+        silentIfOffline: Boolean = false,
+        preferences: UserPreferences? = null,
+    ) {
+        if (_state.value is AppUpdateState.Downloading || _state.value is AppUpdateState.Installing) return
         _state.value = AppUpdateState.Checking
 
         val result = withContext(Dispatchers.IO) {
@@ -55,12 +61,13 @@ class AppUpdateRepository(private val context: Context) {
         }
 
         result.onSuccess { release ->
-            if (release == null) {
+            if (release == null || !isNewerVersion(release.versionName, BuildConfig.VERSION_NAME)) {
                 _state.value = if (silentIfOffline) AppUpdateState.Idle else AppUpdateState.UpToDate
-            } else if (isNewerVersion(release.versionName, BuildConfig.VERSION_NAME)) {
-                _state.value = AppUpdateState.Available(release)
+            } else if (silentIfOffline && release.isMajor && preferences != null && !preferences.shouldShowMajorUpdate(release.tagName)) {
+                // Respect the 24-hour cooldown for automatic prompts after the user pressed Back
+                _state.value = AppUpdateState.Idle
             } else {
-                _state.value = if (silentIfOffline) AppUpdateState.Idle else AppUpdateState.UpToDate
+                _state.value = AppUpdateState.Available(release)
             }
         }.onFailure { err ->
             _state.value = if (silentIfOffline) {
@@ -72,13 +79,12 @@ class AppUpdateRepository(private val context: Context) {
     }
 
     suspend fun downloadUpdate(release: ReleaseInfo) {
-        if (_state.value is AppUpdateState.Downloading) return
+        if (_state.value is AppUpdateState.Downloading || _state.value is AppUpdateState.Installing) return
         _state.value = AppUpdateState.Downloading(release, 0L, release.apkSizeBytes)
 
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-                // Clean old cached APKs before downloading
                 updatesDir.listFiles()?.forEach { it.delete() }
                 val targetFile = File(updatesDir, "Margin-${release.tagName}.apk")
 
@@ -112,10 +118,23 @@ class AppUpdateRepository(private val context: Context) {
         }
 
         result.onSuccess { file ->
-            _state.value = AppUpdateState.ReadyToInstall(release, file)
+            if (release.isMajor && canRequestPackageInstalls()) {
+                _state.value = AppUpdateState.Installing(release, file)
+                launchApkInstaller(file)
+            } else {
+                _state.value = AppUpdateState.ReadyToInstall(release, file)
+            }
         }.onFailure { err ->
-            _state.value = AppUpdateState.Error(err.localizedMessage ?: "Download failed")
+            _state.value = AppUpdateState.Error(
+                message = err.localizedMessage ?: "Download failed",
+                failedRelease = release,
+            )
         }
+    }
+
+    fun markInstallingAndLaunch(release: ReleaseInfo, apkFile: File) {
+        _state.value = AppUpdateState.Installing(release, apkFile)
+        launchApkInstaller(apkFile)
     }
 
     fun canRequestPackageInstalls(): Boolean = context.packageManager.canRequestPackageInstalls()
@@ -170,12 +189,22 @@ class AppUpdateRepository(private val context: Context) {
         }
         if (apkUrl.isNullOrBlank()) return null
 
+        val releaseTitle = json.optString("name").trim()
+        val rawBody = json.optString("body").trim()
+        val isMajor = detectMajorUpdate(
+            remoteVersion = tagName,
+            currentVersion = BuildConfig.VERSION_NAME,
+            releaseTitle = releaseTitle,
+            releaseNotes = rawBody,
+        )
+
         return ReleaseInfo(
             tagName = tagName,
             versionName = tagName.removePrefix("v").removePrefix("V"),
-            releaseNotes = json.optString("body").trim(),
+            releaseNotes = cleanReleaseNotes(rawBody),
             apkDownloadUrl = apkUrl,
             apkSizeBytes = apkSize,
+            isMajor = isMajor,
         )
     }
 
@@ -193,6 +222,28 @@ class AppUpdateRepository(private val context: Context) {
                 if (r < c) return false
             }
             return false
+        }
+
+        fun detectMajorUpdate(
+            remoteVersion: String,
+            currentVersion: String,
+            releaseTitle: String,
+            releaseNotes: String,
+        ): Boolean {
+            val remoteMajor = parseSemverParts(remoteVersion).firstOrNull() ?: 0
+            val currentMajor = parseSemverParts(currentVersion).firstOrNull() ?: 0
+            if (remoteMajor > currentMajor) return true
+
+            val combined = "$releaseTitle\n$releaseNotes"
+            return combined.contains("[MAJOR]", ignoreCase = true) ||
+                combined.contains("<!-- major -->", ignoreCase = true)
+        }
+
+        fun cleanReleaseNotes(raw: String): String {
+            return raw
+                .replace("<!-- major -->", "", ignoreCase = true)
+                .replace("[MAJOR]", "", ignoreCase = true)
+                .trim()
         }
 
         private fun parseSemverParts(raw: String): List<Int> {

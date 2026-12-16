@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.margin.domain.model.CurrencyOption
@@ -33,6 +34,8 @@ class UserPreferencesRepository(private val context: Context) {
         val BIOMETRIC_UNLOCK_ENABLED = booleanPreferencesKey("biometric_unlock_enabled")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val LOCK_PROMPT_DISMISSED = booleanPreferencesKey("lock_prompt_dismissed")
+        val DISMISSED_MAJOR_TAG = stringPreferencesKey("dismissed_major_tag")
+        val DISMISSED_MAJOR_AT_MS = longPreferencesKey("dismissed_major_at_ms")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.userPreferencesDataStore.data.map { prefs ->
@@ -54,6 +57,8 @@ class UserPreferencesRepository(private val context: Context) {
             hasPinSet = !storedPinHash.isNullOrBlank(),
             pinHash = storedPinHash,
             lockPromptDismissed = prefs[Keys.LOCK_PROMPT_DISMISSED] ?: false,
+            dismissedMajorTag = prefs[Keys.DISMISSED_MAJOR_TAG].orEmpty(),
+            dismissedMajorAtMs = prefs[Keys.DISMISSED_MAJOR_AT_MS] ?: 0L,
         )
     }
 
@@ -139,6 +144,13 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun dismissNamePrompt() {
         context.userPreferencesDataStore.edit {
             it[Keys.NAME_PROMPT_DISMISSED] = true
+        }
+    }
+
+    suspend fun dismissMajorUpdate(tagName: String, dismissedAtMs: Long = System.currentTimeMillis()) {
+        context.userPreferencesDataStore.edit {
+            it[Keys.DISMISSED_MAJOR_TAG] = tagName
+            it[Keys.DISMISSED_MAJOR_AT_MS] = dismissedAtMs
         }
     }
 }

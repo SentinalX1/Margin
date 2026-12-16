@@ -9,6 +9,7 @@ import com.example.margin.domain.model.MonthlyCashFlow
 import com.example.margin.domain.model.RecurrenceType
 import com.example.margin.domain.model.TransactionItem
 import com.example.margin.domain.model.TransactionType
+import com.example.margin.domain.model.UserPreferences
 import com.example.margin.domain.usecase.RecapGenerator
 import com.example.margin.domain.usecase.RecurrenceCalculator
 import org.junit.Assert.assertEquals
@@ -126,5 +127,22 @@ class MarginDomainTests {
         assertTrue(PinHasher.verifyPin("4821", hash))
         assertFalse(PinHasher.verifyPin("0000", hash))
         assertFalse(PinHasher.verifyPin("4821", null))
+    }
+
+    @Test
+    fun `major update detection and 24 hour cooldown work as expected`() {
+        assertTrue(AppUpdateRepository.detectMajorUpdate("v2.0.0", "1.0.3", "", ""))
+        assertTrue(AppUpdateRepository.detectMajorUpdate("v1.2.0", "1.0.3", "", "<!-- major -->\nNew redesign"))
+        assertTrue(AppUpdateRepository.detectMajorUpdate("v1.2.0", "1.0.3", "[MAJOR] Margin", ""))
+        assertFalse(AppUpdateRepository.detectMajorUpdate("v1.0.4", "1.0.3", "Bug fixes", "Small tweaks"))
+
+        val now = 1_700_000_000_000L
+        val prefs = UserPreferences(
+            dismissedMajorTag = "v2.0.0",
+            dismissedMajorAtMs = now - (12L * 60L * 60L * 1000L),
+        )
+        assertFalse(prefs.shouldShowMajorUpdate("v2.0.0", now))
+        assertTrue(prefs.shouldShowMajorUpdate("v2.0.0", now + (13L * 60L * 60L * 1000L)))
+        assertTrue(prefs.shouldShowMajorUpdate("v2.1.0", now))
     }
 }

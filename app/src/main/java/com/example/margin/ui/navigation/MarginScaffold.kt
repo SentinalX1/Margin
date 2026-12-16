@@ -84,6 +84,8 @@ import com.example.margin.AppContainer
 import com.example.margin.data.repository.AppUpdateState
 import com.example.margin.domain.model.TransactionItem
 import com.example.margin.ui.components.InAppUpdateDialog
+import com.example.margin.ui.components.MajorUpdateScreen
+import kotlinx.coroutines.flow.first
 import com.example.margin.ui.activity.ActivityScreen
 import com.example.margin.ui.activity.ActivityViewModel
 import com.example.margin.ui.activity.TransactionDetailSheet
@@ -139,7 +141,11 @@ fun MarginAppRoot(container: AppContainer) {
     val updateState by container.appUpdateRepository.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        container.appUpdateRepository.checkForUpdate(silentIfOffline = true)
+        val currentPrefs = container.preferencesRepository.preferencesFlow.first()
+        container.appUpdateRepository.checkForUpdate(
+            silentIfOffline = true,
+            preferences = currentPrefs,
+        )
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -569,14 +575,40 @@ fun MarginAppRoot(container: AppContainer) {
     }
 
     if (updateState != AppUpdateState.Idle && updateState != AppUpdateState.Checking) {
-        InAppUpdateDialog(
-            state = updateState,
-            updateRepository = container.appUpdateRepository,
-            onDownload = { release ->
-                scope.launch { container.appUpdateRepository.downloadUpdate(release) }
-            },
-            onDismiss = { container.appUpdateRepository.dismissDialogState() },
-        )
+        val activeMajorRelease = when (val st = updateState) {
+            is AppUpdateState.Available -> st.release.takeIf { it.isMajor }
+            is AppUpdateState.Downloading -> st.release.takeIf { it.isMajor }
+            is AppUpdateState.ReadyToInstall -> st.release.takeIf { it.isMajor }
+            is AppUpdateState.Installing -> st.release.takeIf { it.isMajor }
+            is AppUpdateState.Error -> st.failedRelease?.takeIf { it.isMajor }
+            else -> null
+        }
+
+        if (activeMajorRelease != null) {
+            MajorUpdateScreen(
+                state = updateState,
+                release = activeMajorRelease,
+                updateRepository = container.appUpdateRepository,
+                onDownload = { release ->
+                    scope.launch { container.appUpdateRepository.downloadUpdate(release) }
+                },
+                onDismissForLater = { release ->
+                    scope.launch {
+                        container.preferencesRepository.dismissMajorUpdate(release.tagName)
+                        container.appUpdateRepository.dismissDialogState()
+                    }
+                },
+            )
+        } else {
+            InAppUpdateDialog(
+                state = updateState,
+                updateRepository = container.appUpdateRepository,
+                onDownload = { release ->
+                    scope.launch { container.appUpdateRepository.downloadUpdate(release) }
+                },
+                onDismiss = { container.appUpdateRepository.dismissDialogState() },
+            )
+        }
     }
 }
 
