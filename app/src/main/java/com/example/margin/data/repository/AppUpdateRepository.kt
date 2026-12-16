@@ -57,17 +57,26 @@ class AppUpdateRepository(private val context: Context) {
         _state.value = AppUpdateState.Checking
 
         val result = withContext(Dispatchers.IO) {
-            runCatching { fetchLatestRelease() }
+            runCatching {
+                val release = fetchLatestRelease()
+                val cachedApk = if (release != null && isNewerVersion(release.versionName, BuildConfig.VERSION_NAME)) {
+                    findCompleteCachedApk(release)
+                } else {
+                    // Installed version is current (or no release found); clear any leftover cached APKs
+                    clearCachedUpdates()
+                    null
+                }
+                release to cachedApk
+            }
         }
 
-        result.onSuccess { release ->
+        result.onSuccess { (release, cachedApk) ->
             if (release == null || !isNewerVersion(release.versionName, BuildConfig.VERSION_NAME)) {
                 _state.value = if (silentIfOffline) AppUpdateState.Idle else AppUpdateState.UpToDate
             } else if (silentIfOffline && release.isMajor && preferences != null && !preferences.shouldShowMajorUpdate(release.tagName)) {
                 // Respect the 24-hour cooldown for automatic prompts after the user pressed Back
                 _state.value = AppUpdateState.Idle
             } else {
-                val cachedApk = findCompleteCachedApk(release)
                 _state.value = if (cachedApk != null) {
                     AppUpdateState.ReadyToInstall(release, cachedApk)
                 } else {
@@ -180,6 +189,10 @@ class AppUpdateRepository(private val context: Context) {
         if (_state.value !is AppUpdateState.Downloading) {
             _state.value = AppUpdateState.Idle
         }
+    }
+
+    private fun clearCachedUpdates() {
+        File(context.cacheDir, "updates").deleteRecursively()
     }
 
     private fun findCompleteCachedApk(release: ReleaseInfo): File? {
