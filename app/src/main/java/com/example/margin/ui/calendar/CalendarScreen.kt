@@ -89,7 +89,7 @@ fun CalendarScreen(
             start = 18.dp,
             end = 18.dp,
             top = 14.dp,
-            bottom = 128.dp,
+            bottom = 136.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

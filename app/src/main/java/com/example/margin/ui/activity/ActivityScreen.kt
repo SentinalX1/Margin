@@ -102,7 +102,7 @@ fun ActivityScreen(
             start = 20.dp,
             end = 20.dp,
             top = 16.dp,
-            bottom = 128.dp,
+            bottom = 136.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -208,13 +208,43 @@ fun ActivityScreen(
         } else {
             state.groupedTransactions.forEach { (date, txs) ->
                 item(key = "header_$date") {
+                    val dayIncome = txs.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
+                    val dayExpense = txs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
+                    val dayNet = dayIncome - dayExpense
+
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = DateFormatter.formatDayHeader(date),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.textSecondary,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = DateFormatter.formatDayHeader(date),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.textSecondary,
+                            )
+                            if (dayIncome > 0L || dayExpense > 0L) {
+                                Text(
+                                    text = MoneyFormatter.format(
+                                        amountMinor = dayNet,
+                                        currencyCode = state.preferences.currencyCode,
+                                        showPlusSign = true,
+                                        masked = state.preferences.hideBalances,
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (dayNet >= 0L) colors.income else colors.textSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (dayNet >= 0L) colors.income.copy(alpha = 0.14f)
+                                            else colors.surfaceElevated
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
                         MarginCard {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 txs.forEach { tx ->

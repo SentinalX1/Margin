@@ -60,6 +60,7 @@ import com.example.margin.domain.model.TransactionItem
 import com.example.margin.ui.components.CompactProgressRing
 import com.example.margin.ui.components.EmptyStateCard
 import com.example.margin.ui.components.MarginCard
+import com.example.margin.ui.components.MarginProgressBar
 import com.example.margin.ui.components.RecordReminderAsTransactionDialog
 import com.example.margin.ui.components.SectionHeader
 import com.example.margin.ui.components.TransactionRow
@@ -106,7 +107,7 @@ fun HomeScreen(
             start = 20.dp,
             end = 20.dp,
             top = 14.dp,
-            bottom = 128.dp,
+            bottom = 136.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -186,11 +187,27 @@ fun HomeScreen(
                         )
                     }
                 }
-                Text(
-                    text = "Across all wallets",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Across all wallets",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                    if (state.preferences.hideBalances) {
+                        Text(
+                            text = "Hidden",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.primary.copy(alpha = 0.14f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -218,6 +235,7 @@ fun HomeScreen(
                                 currencyCode = state.preferences.currencyCode,
                                 hideBalances = state.preferences.hideBalances,
                                 onClick = { onOpenWalletDetail(wallet.id) },
+                                compact = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -257,14 +275,11 @@ fun HomeScreen(
             }
 
             MarginCard(onClick = onOpenBudgetsTab) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = DateFormatter.formatMonthYear(overview.yearMonth),
@@ -272,55 +287,80 @@ fun HomeScreen(
                             color = colors.textPrimary,
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OverviewStat(
-                                label = "Income",
-                                value = MoneyFormatter.formatCompact(
-                                    overview.incomeMinor,
-                                    state.preferences.currencyCode,
-                                    state.preferences.hideBalances,
-                                ),
-                                valueColor = colors.income,
-                                modifier = Modifier.weight(1f),
-                            )
-                            OverviewStat(
-                                label = "Expenses",
-                                value = MoneyFormatter.formatCompact(
-                                    overview.expenseMinor,
-                                    state.preferences.currencyCode,
-                                    state.preferences.hideBalances,
-                                ),
-                                valueColor = colors.expense,
-                                modifier = Modifier.weight(1f),
-                            )
-                            OverviewStat(
-                                label = if (hasBudget) "Remaining" else "Net",
-                                value = MoneyFormatter.formatCompact(
-                                    if (hasBudget) overview.remainingBudgetMinor else overview.netMinor,
-                                    state.preferences.currencyCode,
-                                    state.preferences.hideBalances,
-                                ),
-                                valueColor = when {
-                                    hasBudget && overview.remainingBudgetMinor < 0L -> colors.coral
-                                    !hasBudget && overview.netMinor < 0L -> colors.coral
-                                    else -> colors.primary
+                            CompactProgressRing(
+                                progress = if (hasBudget) ratio else {
+                                    if (overview.incomeMinor > 0L) (overview.expenseMinor.toFloat() / overview.incomeMinor.toFloat()) else 0f
                                 },
-                                modifier = Modifier.weight(1f),
+                                size = 24.dp,
+                                strokeWidth = 3.5.dp,
+                                indicatorColor = ringColor,
+                            )
+                            Text(
+                                text = if (hasBudget) "${(ratio * 100).roundToInt()}% of budget" else "No budget set",
+                                style = MaterialTheme.typography.labelLarge.tabular(),
+                                color = colors.textSecondary,
                             )
                         }
                     }
 
-                    Spacer(Modifier.width(12.dp))
-
-                    CompactProgressRing(
-                        progress = if (hasBudget) ratio else {
-                            if (overview.incomeMinor > 0L) (overview.expenseMinor.toFloat() / overview.incomeMinor.toFloat()) else 0f
-                        },
-                        indicatorColor = ringColor,
-                        centerText = if (hasBudget) "${(ratio * 100).roundToInt()}%" else "—",
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OverviewStat(
+                            label = "Income",
+                            dotColor = colors.income,
+                            value = MoneyFormatter.formatCompact(
+                                overview.incomeMinor,
+                                state.preferences.currencyCode,
+                                state.preferences.hideBalances,
+                            ),
+                            valueColor = colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(32.dp)
+                                .background(colors.divider),
+                        )
+                        OverviewStat(
+                            label = "Expenses",
+                            dotColor = colors.coral,
+                            value = MoneyFormatter.formatCompact(
+                                overview.expenseMinor,
+                                state.preferences.currencyCode,
+                                state.preferences.hideBalances,
+                            ),
+                            valueColor = colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(32.dp)
+                                .background(colors.divider),
+                        )
+                        OverviewStat(
+                            label = if (hasBudget) "Remaining" else "Net",
+                            dotColor = if (hasBudget && overview.remainingBudgetMinor < 0L) colors.coral else colors.primary,
+                            value = MoneyFormatter.formatCompact(
+                                if (hasBudget) overview.remainingBudgetMinor else overview.netMinor,
+                                state.preferences.currencyCode,
+                                state.preferences.hideBalances,
+                            ),
+                            valueColor = when {
+                                hasBudget && overview.remainingBudgetMinor < 0L -> colors.coral
+                                !hasBudget && overview.netMinor < 0L -> colors.coral
+                                else -> colors.textPrimary
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -416,7 +456,7 @@ fun HomeScreen(
             }
         }
 
-        // 6. Spending overview (top categories)
+        // 6. Spending overview (2-column compact category grid)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
@@ -431,40 +471,61 @@ fun HomeScreen(
                         subtitle = "Expenses logged this month will appear here broken down by category.",
                     )
                 } else {
-                    MarginCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            state.topCategorySpends.forEach { cat ->
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
+                    val maxCategorySpend = state.topCategorySpends.maxOf { it.spentMinor }.coerceAtLeast(1L)
+                    val rows = state.topCategorySpends.chunked(2)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rows.forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                pair.forEach { cat ->
+                                    val barProgress = (cat.spentMinor.toDouble() / maxCategorySpend.toDouble()).toFloat()
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(colors.surface)
+                                            .border(1.dp, colors.divider.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                                            .clickable(onClick = onOpenReports)
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Text(
-                                            text = cat.categoryName,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = colors.textPrimary,
-                                        )
-                                        Text(
-                                            text = MoneyFormatter.format(
-                                                cat.spentMinor,
-                                                state.preferences.currencyCode,
-                                                masked = state.preferences.hideBalances,
-                                            ),
-                                            style = MaterialTheme.typography.titleMedium.tabular(),
-                                            color = colors.textPrimary,
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = cat.categoryName,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            Text(
+                                                text = " · ${
+                                                    MoneyFormatter.formatCompact(
+                                                        cat.spentMinor,
+                                                        state.preferences.currencyCode,
+                                                        state.preferences.hideBalances,
+                                                    )
+                                                }",
+                                                style = MaterialTheme.typography.labelLarge.tabular(),
+                                                color = colors.textPrimary,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                        MarginProgressBar(
+                                            progress = barProgress.coerceIn(0.06f, 1f),
+                                            color = Color(cat.colorHex),
+                                            height = 6.dp,
                                         )
                                     }
-                                    LinearProgressIndicator(
-                                        progress = { cat.shareOfExpense.coerceIn(0.02f, 1f) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(7.dp)
-                                            .clip(CircleShape),
-                                        color = Color(cat.colorHex),
-                                        trackColor = colors.surfaceElevated,
-                                        strokeCap = StrokeCap.Round,
-                                    )
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -473,22 +534,52 @@ fun HomeScreen(
             }
         }
 
-        // 7. Upcoming reminders (next 3)
+        // 7. Upcoming reminders (compact single-line prompt when empty, sleek rows when populated)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(
                     title = "Upcoming reminders",
                     actionLabel = "See all",
                     onActionClick = onOpenReminders,
                 )
                 if (state.upcomingReminders.isEmpty()) {
-                    EmptyStateCard(
-                        icon = Icons.Rounded.NotificationsNone,
-                        title = "No upcoming reminders",
-                        subtitle = "Add bill due dates or expected repayments to keep them visible here.",
-                        actionLabel = "Manage reminders",
-                        onAction = onOpenReminders,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(colors.surface)
+                            .border(1.dp, colors.divider.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                            .clickable(onClick = onOpenReminders)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsNone,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "No upcoming bills or repayments",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = "+ Add",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.primary,
+                            softWrap = false,
+                        )
+                    }
                 } else {
                     MarginCard {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -602,17 +693,29 @@ fun HomeScreen(
 @Composable
 private fun OverviewStat(
     label: String,
+    dotColor: Color,
     value: String,
     valueColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MarginThemeTokens.colors.textSecondary,
-            maxLines = 1,
-        )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MarginThemeTokens.colors.textSecondary,
+                maxLines = 1,
+            )
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+        }
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.SemiBold),

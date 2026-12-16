@@ -21,13 +21,15 @@ data class Wallet(
         get() = when (type) {
             WalletType.CASH -> "CASH"
             WalletType.SAVINGS -> "SAVE"
-            WalletType.CUSTOM -> customProviderName?.take(4)?.uppercase()?.ifBlank { "CUST" } ?: "CUST"
+            WalletType.CUSTOM -> customProviderName?.take(6)?.uppercase()?.ifBlank { "CUSTOM" } ?: "CUSTOM"
             WalletType.BANK -> BankProvider.fromCode(providerCode)?.code
                 ?: customProviderName?.take(4)?.uppercase()?.ifBlank { "BANK" }
                 ?: "BANK"
-            WalletType.MOBILE_MONEY -> MobileMoneyProvider.fromCode(providerCode)?.shortBadge
-                ?: customProviderName?.take(3)?.uppercase()?.ifBlank { "MM" }
-                ?: "MM"
+            WalletType.MOBILE_MONEY -> when (MobileMoneyProvider.fromCode(providerCode)) {
+                MobileMoneyProvider.AIRTEL_MONEY -> "AIRTEL"
+                MobileMoneyProvider.TNM_MPAMBA -> "MPAMBA"
+                else -> customProviderName?.take(6)?.uppercase()?.ifBlank { "MOBILE" } ?: "MOBILE"
+            }
         }
 
     val subtitleLabel: String
@@ -35,20 +37,31 @@ data class Wallet(
             WalletType.BANK -> {
                 val bank = BankProvider.fromCode(providerCode)
                 if (bank == null || bank == BankProvider.CUSTOM) {
-                    customProviderName?.takeIf { it.isNotBlank() } ?: "Bank"
+                    customProviderName?.takeIf { it.isNotBlank() } ?: "Bank Account"
                 } else {
-                    bank.code
+                    bank.displayName
                 }
             }
             WalletType.MOBILE_MONEY -> {
                 val provider = MobileMoneyProvider.fromCode(providerCode)
                 if (provider == null || provider == MobileMoneyProvider.CUSTOM) {
-                    customProviderName?.takeIf { it.isNotBlank() } ?: "Mobile money"
+                    customProviderName?.takeIf { it.isNotBlank() } ?: "Mobile Money"
                 } else {
                     provider.displayName
                 }
             }
-            else -> customProviderName?.takeIf { it.isNotBlank() } ?: type.label
+            WalletType.SAVINGS -> customProviderName?.takeIf { it.isNotBlank() } ?: "Savings Account"
+            WalletType.CASH -> customProviderName?.takeIf { it.isNotBlank() } ?: "Cash Wallet"
+            WalletType.CUSTOM -> customProviderName?.takeIf { it.isNotBlank() } ?: "Custom Wallet"
+        }
+
+    val roleLabel: String
+        get() = when (type) {
+            WalletType.BANK -> "Bank Account"
+            WalletType.MOBILE_MONEY -> "Mobile Wallet"
+            WalletType.SAVINGS -> "Savings Account"
+            WalletType.CASH -> "Cash Wallet"
+            WalletType.CUSTOM -> "Custom Account"
         }
 }
 

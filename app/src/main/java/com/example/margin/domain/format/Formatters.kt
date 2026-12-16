@@ -60,7 +60,7 @@ object MoneyFormatter {
         masked: Boolean = false,
     ): String {
         val currency = CurrencyOption.fromCode(currencyCode)
-        if (masked) return "${currency.symbol} •••"
+        if (masked) return "••••"
 
         val absVal = abs(amountMinor) / 100.0
         val sign = if (amountMinor < 0L) "-" else ""

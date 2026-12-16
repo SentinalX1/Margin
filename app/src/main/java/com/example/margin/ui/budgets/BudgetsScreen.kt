@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.margin.domain.format.DateFormatter
@@ -71,6 +72,7 @@ import com.example.margin.domain.model.Category
 import com.example.margin.ui.components.CategoryIconMapper
 import com.example.margin.ui.components.EmptyStateCard
 import com.example.margin.ui.components.MarginCard
+import com.example.margin.ui.components.MarginProgressBar
 import com.example.margin.ui.theme.MarginThemeTokens
 import com.example.margin.ui.theme.marginGlass
 import com.example.margin.ui.theme.tabular
@@ -95,7 +97,7 @@ fun BudgetsScreen(
             start = 20.dp,
             end = 20.dp,
             top = 16.dp,
-            bottom = 128.dp,
+            bottom = 136.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -210,15 +212,10 @@ fun BudgetsScreen(
                             )
                         }
 
-                        LinearProgressIndicator(
-                            progress = { ratio.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(10.dp)
-                                .clip(CircleShape),
+                        MarginProgressBar(
+                            progress = ratio,
                             color = progressColor,
-                            trackColor = colors.surfaceElevated,
-                            strokeCap = StrokeCap.Round,
+                            height = 10.dp,
                         )
 
                         Row(
@@ -260,10 +257,10 @@ fun BudgetsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
@@ -281,17 +278,27 @@ fun BudgetsScreen(
                                         modifier = Modifier.size(19.dp),
                                     )
                                 }
-                                Column {
-                                    Text(budget.category.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = budget.category.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                     Text(
                                         text = "${MoneyFormatter.format(budget.spentMinor, state.preferences.currencyCode, masked = state.preferences.hideBalances)} / ${
                                             MoneyFormatter.format(budget.limitMinor, state.preferences.currencyCode, masked = state.preferences.hideBalances)
                                         }",
                                         style = MaterialTheme.typography.bodyMedium.tabular(),
                                         color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
+
+                            Spacer(Modifier.width(12.dp))
 
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
@@ -302,24 +309,23 @@ fun BudgetsScreen(
                                     },
                                     style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
                                     color = if (budget.isExceeded) colors.coral else if (budget.isWarning) colors.warning else colors.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                                 Text(
                                     text = "${budget.percentUsed}% used",
                                     style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = colors.textSecondary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
 
-                        LinearProgressIndicator(
-                            progress = { budget.ratioUsed.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(CircleShape),
+                        MarginProgressBar(
+                            progress = budget.ratioUsed,
                             color = barColor,
-                            trackColor = colors.surfaceElevated,
-                            strokeCap = StrokeCap.Round,
+                            height = 8.dp,
                         )
                     }
                 }
