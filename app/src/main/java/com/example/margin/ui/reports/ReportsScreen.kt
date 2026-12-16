@@ -57,6 +57,7 @@ import com.example.margin.domain.model.UserPreferences
 import com.example.margin.ui.components.CategoryDonutChart
 import com.example.margin.ui.components.EmptyStateCard
 import com.example.margin.ui.components.MarginCard
+import com.example.margin.ui.components.MarginProgressBar
 import com.example.margin.ui.components.MonthlyTrendBarChart
 import com.example.margin.ui.theme.MarginThemeTokens
 import com.example.margin.ui.theme.tabular
@@ -257,12 +258,10 @@ fun ReportsScreen(
                                         color = colors.textSecondary,
                                     )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { cat.shareOfExpense.coerceIn(0.02f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                                MarginProgressBar(
+                                    progress = cat.shareOfExpense.coerceIn(0.02f, 1f),
                                     color = Color(cat.colorHex),
-                                    trackColor = colors.surfaceElevated,
-                                    strokeCap = StrokeCap.Round,
+                                    height = 7.dp,
                                 )
                             }
                         }

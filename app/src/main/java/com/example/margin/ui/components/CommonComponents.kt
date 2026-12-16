@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.margin.domain.format.DateFormatter
 import com.example.margin.domain.format.MoneyFormatter
@@ -49,6 +50,34 @@ import com.example.margin.domain.model.TransactionType
 import com.example.margin.domain.model.Wallet
 import com.example.margin.ui.theme.MarginThemeTokens
 import com.example.margin.ui.theme.tabular
+
+@Composable
+fun MarginProgressBar(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    trackColor: Color = MarginThemeTokens.colors.surfaceElevated,
+    height: Dp = 8.dp,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape)
+            .background(trackColor),
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .height(height)
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}
 
 @Composable
 fun MarginCard(
@@ -184,8 +213,9 @@ fun TransactionRow(
     }
 
     val iconTint = when (transaction.type) {
+        TransactionType.INCOME -> colors.income
         TransactionType.TRANSFER -> colors.secondary
-        else -> transaction.categoryColorHex?.let { Color(it) } ?: colors.primary
+        TransactionType.EXPENSE -> transaction.categoryColorHex?.let { Color(it) } ?: colors.primary
     }
 
     val amountText = when (transaction.type) {

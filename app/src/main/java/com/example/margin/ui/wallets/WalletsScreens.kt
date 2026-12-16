@@ -98,7 +98,7 @@ fun WalletsScreen(
             start = 20.dp,
             end = 20.dp,
             top = 16.dp,
-            bottom = 124.dp,
+            bottom = 136.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -633,11 +633,11 @@ fun AddEditWalletSheet(
             ) {
                 WalletCardStyle.entries.forEach { option ->
                     val swatch = when (option) {
-                        WalletCardStyle.DEEP_PINE -> Color(0xFF1B362B)
-                        WalletCardStyle.SAGE_SLATE -> Color(0xFF283B36)
-                        WalletCardStyle.WARM_GOLD -> Color(0xFF3A301C)
-                        WalletCardStyle.CHARCOAL_MINT -> Color(0xFF1E2825)
-                        WalletCardStyle.FOREST_BRONZE -> Color(0xFF255943)
+                        WalletCardStyle.DEEP_PINE -> Color(0xFF154A36)
+                        WalletCardStyle.SAGE_SLATE -> Color(0xFF282866)
+                        WalletCardStyle.WARM_GOLD -> Color(0xFF8C5A20)
+                        WalletCardStyle.CHARCOAL_MINT -> Color(0xFF126373)
+                        WalletCardStyle.FOREST_BRONZE -> Color(0xFF232C29)
                     }
                     val selected = style == option
                     Box(
