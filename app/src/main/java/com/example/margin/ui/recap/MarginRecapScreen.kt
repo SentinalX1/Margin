@@ -53,6 +53,7 @@ import com.example.margin.domain.model.UserPreferences
 import com.example.margin.ui.components.CategoryDonutChart
 import com.example.margin.ui.components.CategoryIconMapper
 import com.example.margin.ui.components.MarginCard
+import com.example.margin.ui.components.MarginProgressBar
 import com.example.margin.ui.components.MonthlyTrendBarChart
 import com.example.margin.ui.theme.MarginThemeTokens
 import com.example.margin.ui.theme.tabular
@@ -423,16 +424,14 @@ private fun RecapStoryPage(
                 if (recap.totalBudgetMinor > 0L) {
                     Spacer(Modifier.height(20.dp))
                     val ratio = (recap.totalExpenseMinor.toDouble() / recap.totalBudgetMinor.toDouble()).toFloat()
-                    LinearProgressIndicator(
-                        progress = { ratio.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
+                    MarginProgressBar(
+                        progress = ratio,
                         color = when {
                             ratio > 1f -> colors.coral
                             ratio >= 0.8f -> colors.warning
                             else -> colors.primary
                         },
-                        trackColor = colors.surfaceElevated,
-                        strokeCap = StrokeCap.Round,
+                        height = 12.dp,
                     )
                 }
             }

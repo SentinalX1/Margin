@@ -330,7 +330,12 @@ class BudgetRepository(private val db: MarginDatabase) {
                     limitMinor = b.limitMinor,
                     spentMinor = spendByCategory[b.categoryId] ?: 0L,
                 )
-            }.sortedByDescending { it.ratioUsed }
+            }.sortedWith(
+                compareByDescending<BudgetProgress> { it.ratioUsed }
+                    .thenByDescending { it.spentMinor }
+                    .thenByDescending { it.limitMinor }
+                    .thenBy { it.category.name }
+            )
         }
     }
 
